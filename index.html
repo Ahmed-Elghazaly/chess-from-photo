@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!--
+      Nothing this page loads or sends may leave its own origin: the photo,
+      the model and the chess engine all stay on the device. See docs/PRIVACY.md.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <title>Boardshot: read a real chessboard from a photo</title>
+    <meta
+      name="description"
+      content="Photograph a real chessboard. Boardshot finds the board, reads every piece, checks the position is legal and shows Stockfish's best move, all in your browser."
+    />
+    <meta
+      name="claude:search"
+      content="Boardshot, a chess position reader: photograph a real chessboard from above and the browser finds the board, recognises every piece with a small neural network, checks the position is legal and shows Stockfish's best move as an arrow on the photo. Dark green and gold interface with a digital board, evaluation bar and engine lines. Also known as a chess scanner, board to FEN or photo to chess analysis."
+    />
+    <meta name="theme-color" content="#10130f" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-Bw4AqyX7.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BDBZ0nl2.css">
+  </head>
+  <body>
+    <div class="app" id="app" data-screen="start">
+      <header class="topbar">
+        <a class="brand" href="#" id="home" aria-label="Boardshot, start again">
+          <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="3" y="7" width="26" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2" />
+            <path
+              d="M8 12h4v4H8zM16 12h4v4h-4zM12 16h4v4h-4zM20 16h4v4h-4zM8 20h4v3H8zM16 20h4v3h-4z"
+              fill="currentColor"
+            />
+            <path d="M11 7l2-3h6l2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          <span>
+            <strong>Boardshot</strong>
+            <small>read a real chessboard from a photo</small>
+          </span>
+        </a>
+        <div class="top-actions">
+          <button class="ghost" id="btn-new" type="button" hidden>New photo</button>
+          <button class="icon-btn" id="btn-help" type="button" aria-label="How it works" title="How it works">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 17h-2v-2h2v2Zm2.07-7.75-.9.92A3.4 3.4 0 0 0 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 9H8a4 4 0 1 1 7.07 2.25Z"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <!-- Start -->
+        <section class="screen start" id="screen-start" aria-labelledby="start-title">
+          <div class="start-copy">
+            <h1 id="start-title">Snap a chessboard.<br />Get the best move.</h1>
+            <p class="lede">
+              Photograph a real board from above. Boardshot finds the board, reads all 64 squares, checks the position
+              is legal, and asks Stockfish for the strongest move. Everything runs on your device.
+            </p>
+            <div class="start-actions">
+              <button class="primary" id="btn-camera" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"
+                  />
+                </svg>
+                Take a photo
+              </button>
+              <label class="secondary file-btn" for="file-input">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M5 4h9l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm8 1v5h5M8 17l3-4 2 2.5 2-1.5 2 3H8Z"
+                  />
+                </svg>
+                Choose a photo
+              </label>
+              <input id="file-input" type="file" accept="image/*" class="visually-hidden" />
+            </div>
+            <p class="drop-hint">…or drop a photo anywhere on this page.</p>
+            <p class="status" id="start-status" role="status"></p>
+          </div>
+          <div class="samples">
+            <h2>No board nearby? Try a real photo</h2>
+            <p class="samples-note">Held-out photos from a public dataset: the model never saw them while learning.</p>
+            <div class="sample-grid" id="samples"></div>
+          </div>
+          <ol class="tips" aria-label="Tips for a good photo">
+            <li><strong>From above.</strong> Hold the phone over the middle of the board, screen parallel to it.</li>
+            <li><strong>Whole board.</strong> All four corners in the frame, with a little room around them.</li>
+            <li><strong>Even light.</strong> Avoid strong glare and hard shadows across the squares.</li>
+          </ol>
+        </section>
+
+        <!-- Camera -->
+        <section class="screen camera" id="screen-camera" aria-label="Camera">
+          <div class="camera-frame">
+            <video id="video" playsinline muted></video>
+            <div class="camera-guide" aria-hidden="true"></div>
+            <p class="camera-tip">Fit the whole board inside the square, then hold still.</p>
+          </div>
+          <div class="camera-actions">
+            <button class="ghost" id="btn-camera-cancel" type="button">Cancel</button>
+            <button class="shutter" id="btn-shutter" type="button" aria-label="Take the photo"></button>
+            <button class="ghost" id="btn-camera-flip" type="button">Switch camera</button>
+          </div>
+          <p class="status" id="camera-status" role="status"></p>
+        </section>
+
+        <!-- Result -->
+        <section class="screen result" id="screen-result" aria-label="Reading">
+          <div class="photo-pane">
+            <div class="photo-wrap" id="photo-wrap">
+              <canvas id="photo-canvas" aria-label="Your photo with the board outline"></canvas>
+              <canvas id="loupe" class="loupe" width="150" height="150" aria-hidden="true" hidden></canvas>
+            </div>
+            <div class="photo-bar">
+              <p class="photo-status" id="photo-status" role="status"></p>
+              <div class="photo-tools">
+                <button class="ghost small" id="btn-rotate" type="button" title="Turn the board a quarter">
+                  Turn board ⟳
+                </button>
+                <button class="ghost small" id="btn-reset-corners" type="button" title="Back to the found corners">
+                  Reset corners
+                </button>
+                <label class="toggle small"><input type="checkbox" id="chk-overlay" checked /> Labels</label>
+              </div>
+            </div>
+            <p class="hint">Drag a corner dot if the outline is off; the squares are read again when you let go.</p>
+          </div>
+
+          <div class="side-pane">
+            <div class="board-head">
+              <div class="turn" role="radiogroup" aria-label="Side to move">
+                <button type="button" role="radio" id="turn-w" aria-checked="true">White to move</button>
+                <button type="button" role="radio" id="turn-b" aria-checked="false">Black to move</button>
+              </div>
+              <span class="read-meta" id="read-meta"></span>
+            </div>
+
+            <div class="board-and-bar">
+              <div class="eval-bar" id="eval-bar" aria-hidden="true"><div class="eval-fill" id="eval-fill"></div></div>
+              <div class="board" id="board" role="grid" aria-label="The position read from the photo"></div>
+            </div>
+            <p class="legend">
+              <span class="dot unsure"></span> less sure — check it &nbsp; <span class="dot fixed"></span> changed to
+              keep the position legal &nbsp; <span class="dot edited"></span> edited by you
+            </p>
+
+            <div class="engine" id="engine" aria-live="polite">
+              <div class="best">
+                <span class="best-label">Best move</span>
+                <span class="best-move" id="best-move">…</span>
+                <span class="best-score" id="best-score"></span>
+              </div>
+              <ol class="lines" id="lines"></ol>
+              <p class="engine-meta" id="engine-meta"></p>
+            </div>
+
+            <ul class="issues" id="issues"></ul>
+
+            <details class="details">
+              <summary>Castling, en passant and FEN</summary>
+              <fieldset class="castling" id="castling">
+                <legend>Castling still allowed</legend>
+                <label><input type="checkbox" data-c="K" /> White O-O</label>
+                <label><input type="checkbox" data-c="Q" /> White O-O-O</label>
+                <label><input type="checkbox" data-c="k" /> Black O-O</label>
+                <label><input type="checkbox" data-c="q" /> Black O-O-O</label>
+              </fieldset>
+              <label class="ep"
+                >En passant target
+                <select id="ep-select">
+                  <option value="-">none</option>
+                </select>
+              </label>
+              <div class="fen-row">
+                <input id="fen" type="text" spellcheck="false" aria-label="FEN of this position" />
+                <button class="ghost small" id="btn-copy" type="button">Copy</button>
+              </div>
+              <a class="lichess" id="lichess" target="_blank" rel="noopener noreferrer">Open in Lichess analysis ↗</a>
+            </details>
+          </div>
+        </section>
+      </main>
+
+      <dialog class="picker" id="picker" aria-label="Choose the piece on this square">
+        <form method="dialog">
+          <p id="picker-title">Square</p>
+          <div class="picker-grid" id="picker-grid"></div>
+          <button class="ghost small" value="cancel">Cancel</button>
+        </form>
+      </dialog>
+
+      <dialog class="help" id="help" aria-labelledby="help-title">
+        <form method="dialog">
+          <h2 id="help-title">How Boardshot reads a board</h2>
+          <ol>
+            <li>
+              <strong>Find the board.</strong> It looks for the points where four squares meet, fits a grid through
+              them, and works out where the 8 × 8 playing area is, even when pieces hide some corners.
+            </li>
+            <li>
+              <strong>Straighten it.</strong> A perspective transform turns the board into a flat, top-down picture.
+            </li>
+            <li>
+              <strong>Read each square.</strong> A small neural network, trained on hundreds of real photos, decides
+              whether each square is empty or holds one of the twelve pieces.
+            </li>
+            <li>
+              <strong>Check the rules.</strong> If the guess breaks the rules (two white kings, a pawn on the back
+              rank), it picks the most likely legal position instead and marks what it changed.
+            </li>
+            <li>
+              <strong>Find the best move.</strong> Stockfish 19 runs in your browser and shows its top three lines.
+            </li>
+          </ol>
+          <p class="help-accuracy" id="help-accuracy"></p>
+          <p>
+            A photo can't show whose turn it is, or whether a king has moved before, so set those yourself. Tap any
+            square to fix a piece.
+          </p>
+          <p class="help-privacy">Your photo never leaves this device: there is no server.</p>
+          <button class="primary" value="close">Got it</button>
+        </form>
+      </dialog>
+
+      <div class="busy" id="busy" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="busy-text">Reading the board…</p>
+      </div>
+      <div class="drop-zone" id="drop-zone" hidden><p>Drop the photo to read it</p></div>
+      <p class="toast" id="toast" role="status" hidden></p>
+    </div>
+  </body>
+</html>
